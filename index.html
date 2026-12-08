@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a1f2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Brújula de Jerez</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --vino:#7a1f2b; --vino2:#9d2f3d; --albero:#e9b949; --albero2:#f5d98a;
+  --cal:#fffaf0; --azul:#1f4e79; --azul2:#2f6ea8; --tinta:#2b1d16; --verde:#2e7d4f;
+  --sombra:0 6px 18px rgba(60,20,10,.18);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--cal);color:var(--tinta);
+  font-family:"Trebuchet MS",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background:
+  radial-gradient(circle at 10% 0%,#fff3d6 0,transparent 40%),
+  repeating-linear-gradient(45deg,#fffaf0 0 22px,#fbf1de 22px 44px)}
+button{font:inherit;cursor:pointer}
+.app{max-width:520px;margin:0 auto;min-height:100%;padding:0 0 90px}
+header.top{position:sticky;top:0;z-index:20;background:var(--vino);color:#fff;
+  padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px;
+  box-shadow:var(--sombra)}
+header.top .logo{font-size:26px}
+header.top h1{font-size:19px;margin:0;line-height:1.1}
+header.top small{display:block;font-size:11px;opacity:.8;letter-spacing:.08em;text-transform:uppercase}
+header.top .pts{margin-left:auto;background:var(--albero);color:var(--tinta);font-weight:bold;
+  border-radius:20px;padding:5px 11px;font-size:14px;white-space:nowrap}
+.screen{display:none;padding:14px 14px 0;animation:entra .35s ease}
+.screen.on{display:block}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card{background:#fff;border-radius:18px;box-shadow:var(--sombra);padding:16px;margin-bottom:14px;position:relative;overflow:hidden}
+.card h2{margin:0 0 6px;font-size:20px;color:var(--vino)}
+.card h3{margin:0 0 6px;font-size:17px}
+.muted{color:#7a675b;font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:bold;
+  background:var(--vino);color:#fff;box-shadow:0 4px 0 #4f121b;margin-top:10px;transition:transform .1s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #4f121b}
+.btn.sec{background:var(--azul);box-shadow:0 4px 0 #12304d}
+.btn.oro{background:var(--albero);color:var(--tinta);box-shadow:0 4px 0 #a98021}
+.btn.gris{background:#e9e1d6;color:var(--tinta);box-shadow:0 4px 0 #bfb3a3}
+.btn.peq{font-size:14px;padding:10px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+/* rango */
+.rango{display:flex;align-items:center;gap:12px}
+.rango .medalla{font-size:44px;animation:flota 3s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-5px) rotate(-4deg)}}
+.barra{height:12px;border-radius:8px;background:#f1e6d4;overflow:hidden;margin-top:6px}
+.barra i{display:block;height:100%;background:linear-gradient(90deg,var(--albero),var(--vino2));border-radius:8px;transition:width .6s}
+/* rutas */
+.ruta{border-left:8px solid var(--c,var(--vino));cursor:pointer}
+.ruta .emoji{font-size:34px;float:right;margin-left:8px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{font-size:12px;border-radius:12px;padding:3px 8px;background:#f4ebdd}
+.chip.ok{background:#d9f0df;color:#1f5e37}
+/* navegación */
+.objetivo{text-align:center}
+.objetivo .num{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#7a675b}
+.objetivo .nombre{font-size:24px;font-weight:bold;color:var(--vino);margin:4px 0}
+.rosa{position:relative;width:250px;height:250px;margin:6px auto 4px}
+.rosa .disco{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 55%,#f6ead3 56% 100%);border:6px solid var(--azul);
+  box-shadow:inset 0 0 0 3px #fff,var(--sombra);transition:transform .25s linear}
+.rosa .disco span{position:absolute;font-weight:bold;font-size:18px;color:var(--azul);
+  left:50%;top:50%;width:30px;height:30px;margin:-15px;text-align:center;line-height:30px}
+.rosa .disco span.n{color:var(--vino);font-size:22px}
+.rosa .flecha{position:absolute;left:50%;top:50%;width:0;height:0;transition:transform .25s linear}
+.rosa .flecha svg{position:absolute;left:-36px;top:-95px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
+.dist{font-size:40px;font-weight:bold;text-align:center;color:var(--azul)}
+.dist small{font-size:16px;color:#7a675b;font-weight:normal;display:block}
+.aviso{background:#fff4d6;border:2px dashed var(--albero);border-radius:14px;padding:10px;font-size:14px;margin:10px 0}
+.pista{background:#eef5fb;border-left:5px solid var(--azul2);border-radius:10px;padding:10px;margin-top:10px;font-size:15px;display:none}
+.pista.on{display:block;animation:entra .3s}
+#mapaNav,#mapaPas{height:260px;border-radius:14px;margin-top:10px;display:none;z-index:1}
+#mapaNav.on,#mapaPas.on{display:block}
+/* parada */
+.escena{height:150px;border-radius:16px;margin:-16px -16px 12px;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,#7cc3f0 0%,#bfe3f7 60%,var(--albero2) 60.5%,var(--albero) 100%)}
+.escena .sol{position:absolute;right:22px;top:16px;width:42px;height:42px;border-radius:50%;background:#ffd34d;
+  box-shadow:0 0 0 8px rgba(255,211,77,.35);animation:late 3s ease-in-out infinite}
+@keyframes late{50%{box-shadow:0 0 0 14px rgba(255,211,77,.15)}}
+.escena .nube{position:absolute;top:22px;left:-80px;font-size:34px;opacity:.9;animation:nube 18s linear infinite}
+.escena .nube.b{top:52px;animation-duration:26s;animation-delay:-9s;font-size:26px}
+@keyframes nube{to{left:110%}}
+.escena .icono{position:absolute;left:50%;bottom:8px;font-size:78px;transform:translateX(-50%);
+  animation:aparece .8s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 6px 4px rgba(0,0,0,.25))}
+@keyframes aparece{from{transform:translateX(-50%) scale(0) translateY(40px)}}
+.escena .pajaro{position:absolute;top:40px;left:20%;font-size:18px;animation:vuela 6s ease-in-out infinite}
+@keyframes vuela{50%{transform:translate(60px,-12px)}}
+.paso{display:none}.paso.on{display:block;animation:entra .35s}
+.texto p{margin:0 0 10px;line-height:1.5;font-size:16px}
+.sabias{background:#fff4d6;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}
+.sabias b{color:var(--vino)}
+.opciones button{display:block;width:100%;text-align:left;border:2px solid #e7d9c4;background:#fff;
+  border-radius:12px;padding:12px;margin:8px 0;font-size:16px}
+.opciones button.bien{background:#d9f0df;border-color:var(--verde)}
+.opciones button.mal{background:#fbe0e0;border-color:#c0392b;animation:tiembla .4s}
+@keyframes tiembla{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.feedback{font-size:15px;margin-top:6px;min-height:22px}
+.vientos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:10px auto}
+.vientos button{border:0;border-radius:12px;padding:12px 4px;background:#eef5fb;color:var(--azul);font-weight:bold;font-size:14px}
+.vientos .yo{background:var(--albero2);aspect-ratio:1;max-width:56px;margin:auto;color:var(--tinta);display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:26px}
+.vientos button.bien{background:#d9f0df;color:#1f5e37}
+.vientos button.mal{background:#fbe0e0;color:#8b1e1e}
+.sello{width:170px;height:170px;margin:10px auto;border-radius:50%;border:6px double var(--vino);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--vino);
+  transform:rotate(-12deg);animation:sella .6s cubic-bezier(.3,1.8,.5,1) both;background:rgba(122,31,43,.04)}
+@keyframes sella{from{transform:rotate(-12deg) scale(3);opacity:0}}
+.sello .e{font-size:50px}.sello .t{font-weight:bold;font-size:13px;text-transform:uppercase;text-align:center;padding:0 10px}
+.estrellas{font-size:28px;text-align:center;letter-spacing:4px}
+/* pasaporte */
+.sellos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mini{aspect-ratio:1;border-radius:50%;border:4px double #d8c7ad;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font-size:11px;text-align:center;color:#b2a28c;padding:6px;background:#fff}
+.mini .e{font-size:28px;filter:grayscale(1);opacity:.35}
+.mini.ok{border-color:var(--vino);color:var(--vino);transform:rotate(-6deg)}
+.mini.ok .e{filter:none;opacity:1}
+/* tabbar */
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;display:flex;justify-content:center;
+  box-shadow:0 -4px 14px rgba(0,0,0,.1);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{display:flex;max-width:520px;width:100%}
+nav.tabs button{flex:1;border:0;background:none;padding:8px 2px 10px;font-size:11px;color:#7a675b}
+nav.tabs button b{display:block;font-size:22px}
+nav.tabs button.on{color:var(--vino);font-weight:bold}
+.confeti{position:fixed;top:-20px;z-index:99;font-size:22px;pointer-events:none;animation:cae linear forwards}
+@keyframes cae{to{transform:translateY(110vh) rotate(720deg)}}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--tinta);color:#fff;
+  padding:10px 16px;border-radius:20px;font-size:14px;z-index:100;opacity:0;transition:opacity .3s;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+table.aj{width:100%;border-collapse:collapse;font-size:13px}
+table.aj td{border-bottom:1px solid #eee;padding:6px 2px;vertical-align:middle}
+input[type=range]{width:100%}
+textarea{width:100%;height:90px;font-size:11px;border-radius:8px;border:1px solid #ccc}
+.leaflet-container{font:inherit}
+.pin{font-size:24px;line-height:1;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.yo-pin{width:18px;height:18px;border-radius:50%;background:#2f6ea8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,110,168,.3)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo">🧭</div>
+    <div><small>Mientras tanto</small><h1>Brújula de Jerez</h1></div>
+    <div class="pts" id="pts">⭐ 0</div>
+  </header>
+
+  <!-- INICIO -->
+  <section class="screen on" id="s-inicio">
+    <div class="card">
+      <div class="rango">
+        <div class="medalla" id="rMed">🐣</div>
+        <div style="flex:1">
+          <div class="muted">Tu rango</div>
+          <h2 id="rNom" style="margin:0">Forastera</h2>
+          <div class="barra"><i id="rBar" style="width:0%"></i></div>
+          <div class="muted" id="rSig" style="margin-top:4px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="aviso" id="avisoGps">
+      📍 <b>Cómo se juega:</b> elige una expedición y sigue la flecha. La flecha y la distancia te guían; si te atascas, pide pistas (cuestan estrellas). Al llegar, el móvil lo detecta solo, o papá puede pulsar «Ya estamos aquí».
+    </div>
+    <div id="listaRutas"></div>
+    <button class="btn gris peq" onclick="pedirBrujula()">🧭 Activar la brújula del móvil</button>
+  </section>
+
+  <!-- NAVEGAR -->
+  <section class="screen" id="s-nav">
+    <div class="card objetivo">
+      <div class="num" id="nNum">Parada 1 de 6</div>
+      <div class="nombre" id="nNom">¿?</div>
+      <div class="muted" id="nRuta"></div>
+      <div class="rosa">
+        <div class="disco" id="disco"></div>
+        <div class="flecha" id="flecha">
+          <svg width="72" height="190" viewBox="0 0 72 190">
+            <polygon points="36,0 70,70 44,60 44,95 28,95 28,60 2,70" fill="#7a1f2b" stroke="#fff" stroke-width="3"/>
+            <polygon points="28,95 44,95 40,150 32,150" fill="#c9a24a" stroke="#fff" stroke-width="2"/>
+            <circle cx="36" cy="95" r="9" fill="#e9b949" stroke="#fff" stroke-width="3"/>
+          </svg>
+        </div>
+      </div>
+      <div class="dist" id="nDist">— m<small id="nDir">Buscando tu posición…</small></div>
+      <div class="muted" id="nModo"></div>
+      <div class="pista" id="pista1"></div>
+      <div id="mapaNav"></div>
+      <div class="row">
+        <button class="btn sec peq" id="bPista" onclick="verPista()">💡 Pista (−1 ⭐)</button>
+        <button class="btn sec peq" id="bMapa" onclick="verMapa()">🗺️ Mapa (−2 ⭐)</button>
+      </div>
+      <button class="btn oro" onclick="confirmarLlegada()">🙋 Ya estamos aquí</button>
+      <button class="btn gris peq" onclick="ir('inicio')">← Volver a las expediciones</button>
+    </div>
+  </section>
+
+  <!-- PARADA -->
+  <section class="screen" id="s-parada">
+    <div class="card" id="pCard">
+      <div class="escena" id="pEscena">
+        <div class="sol"></div><div class="nube">☁️</div><div class="nube b">☁️</div><div class="pajaro">🕊️</div>
+        <div class="icono" id="pIcono">🏛️</div>
+      </div>
+      <h2 id="pNom"></h2>
+      <div class="paso on" id="paso1">
+        <div class="texto" id="pTexto"></div>
+        <button class="btn" onclick="paso(2)">¡A por las preguntas! →</button>
+      </div>
+      <div class="paso" id="paso2">
+        <h3 id="qTit">Pregunta</h3>
+        <div id="qTexto" style="font-size:17px;margin-bottom:4px"></div>
+        <div class="opciones" id="qOpc"></div>
+        <div class="feedback" id="qFb"></div>
+        <button class="btn" id="qSig" style="display:none" onclick="sigPregunta()">Siguiente →</button>
+      </div>
+      <div class="paso" id="paso3">
+        <h3>👀 Reto de ojo</h3>
+        <div id="oTexto" style="font-size:17px"></div>
+        <div class="muted" style="margin:8px 0">Papá comprueba que lo has encontrado.</div>
+        <div class="row">
+          <button class="btn gris" onclick="reto(false)">No lo encuentro</button>
+          <button class="btn oro" onclick="reto(true)">✔ ¡Encontrado!</button>
+        </div>
+      </div>
+      <div class="paso" id="paso4">
+        <h3>🧭 Reto de orientación</h3>
+        <div id="bTexto" style="font-size:17px"></div>
+        <div class="muted">Usa el sol, las calles y lo que recuerdes. ¡No vale mirar el mapa!</div>
+        <div class="vientos" id="vientos"></div>
+        <div class="feedback" id="bFb" style="text-align:center"></div>
+        <button class="btn" id="bSig" style="display:none" onclick="paso(5)">Ver mi sello →</button>
+      </div>
+      <div class="paso" id="paso5">
+        <div class="sello" id="pSello"></div>
+        <div class="estrellas" id="pEst"></div>
+        <div class="muted" style="text-align:center" id="pRes"></div>
+        <button class="btn" id="pSigParada" onclick="siguienteParada()">Siguiente parada →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PASAPORTE -->
+  <section class="screen" id="s-pasaporte">
+    <div class="card">
+      <h2>📕 Pasaporte de Jerez</h2>
+      <div class="muted" id="pasResumen"></div>
+      <div class="sellos" id="sellos" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h3>🗺️ Mi mapa del centro</h3>
+      <div class="muted">Los sellos que tienes aparecen a color. Mira dónde queda cada sitio respecto a los demás.</div>
+      <div id="mapaPas" class="on"></div>
+    </div>
+  </section>
+
+  <!-- REPASO -->
+  <section class="screen" id="s-repaso">
+    <div class="card" id="repCard">
+      <h2>🏠 Repaso en casa</h2>
+      <div class="muted" id="repIntro">Preguntas sobre dónde está cada cosa, hechas con los sitios que ya has sellado. Ideal para el sofá.</div>
+      <div id="repZona"></div>
+      <button class="btn" id="repBtn" onclick="empezarRepaso()">Empezar repaso</button>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="screen" id="s-ajustes">
+    <div class="card" id="ajCandado">
+      <h2>🔒 Modo papá</h2>
+      <div class="muted">Escribe el año en que Alfonso X tomó definitivamente Jerez.</div>
+      <input id="ajPin" inputmode="numeric" style="font-size:22px;width:100%;padding:10px;border-radius:10px;border:2px solid #ddd;margin-top:8px">
+      <button class="btn" onclick="abrirAjustes()">Entrar</button>
+    </div>
+    <div id="ajPanel" style="display:none">
+      <div class="card">
+        <h3>📍 Radio de llegada</h3>
+        <div class="muted">A cuántos metros cuenta como «has llegado». Si el GPS va mal entre calles estrechas, súbelo.</div>
+        <input type="range" min="15" max="80" step="5" id="ajRadio" oninput="cambiaRadio(this.value)">
+        <div id="ajRadioTxt" style="text-align:center;font-weight:bold"></div>
+      </div>
+      <div class="card">
+        <h3>🎯 Ajustar puntos</h3>
+        <div class="muted">Las coordenadas son aproximadas. Si una parada no salta bien, ponte delante del sitio y pulsa «Aquí». Queda guardado en este móvil.</div>
+        <table class="aj" id="ajTabla"></table>
+        <div class="muted" style="margin-top:10px">Copia de seguridad de los ajustes (para pasarlos a otro móvil):</div>
+        <textarea id="ajJson"></textarea>
+        <div class="row">
+          <button class="btn sec peq" onclick="exportar()">Generar</button>
+          <button class="btn sec peq" onclick="importar()">Cargar</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🧹 Empezar de cero</h3>
+        <button class="btn gris peq" onclick="borrar()">Borrar sellos y estrellas</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs"><div class="in">
+  <button class="on" data-t="inicio" onclick="ir('inicio')"><b>🧭</b>Expediciones</button>
+  <button data-t="pasaporte" onclick="ir('pasaporte')"><b>📕</b>Pasaporte</button>
+  <button data-t="repaso" onclick="ir('repaso')"><b>🏠</b>Repaso</button>
+  <button data-t="ajustes" onclick="ir('ajustes')"><b>⚙️</b>Papá</button>
+</div></nav>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* =========================================================
+   DATOS — paradas (coordenadas aproximadas; ajustables en Modo papá)
+   ========================================================= */
+const PARADAS = {
+ arenal:{nom:"Plaza del Arenal",ico:"🐎",lat:36.6813,lon:-6.1380,
+  pista:"Busca la plaza más grande del centro: en medio hay un jinete de bronce dentro de una fuente.",
+  texto:[
+   "Estás en el gran salón al aire libre de Jerez. Cuando la ciudad era musulmana, esta explanada quedaba <b>fuera de la muralla</b>.",
+   "Tras la conquista cristiana se convirtió en el sitio de los espectáculos: torneos, duelos, juegos de cañas y corridas de toros. En <b>1343</b> dos caballeros se batieron aquí en un duelo que duró ¡tres días! Y desde 1593 todas las fiestas públicas tenían que celebrarse en el Arenal.",
+   "La estatua del centro es de <b>Mariano Benlliure</b> (1928) y representa a Miguel Primo de Rivera, un jerezano que gobernó España como dictador entre 1923 y 1930."
+  ],
+  sabias:"¿Por qué «Arenal»? Hay dos explicaciones: una dice que se llenaba de arena para las fiestas; otra, que viene del latín <i>arenarium</i>, «lugar de combate». ¡Y la plaza ha cambiado de nombre un montón de veces: Isabel II, Constitución, República, Alfonso XII…!",
+  preguntas:[
+   {q:"¿Para qué se usaba el Arenal tras la conquista cristiana?",o:["Para torneos, duelos y fiestas","Para vender pescado","Como puerto del río"],c:0},
+   {q:"El edificio de la antigua Alhóndiga (donde se guardaba y vendía el grano) se construyó en 1683. ¿De qué siglo es?",o:["Siglo XVI","Siglo XVII","Siglo XVIII"],c:1,ex:"1683 → los años 1601-1700 son el siglo XVII."}
+  ],
+  ojo:"Encuentra el edificio largo con soportales de la antigua Alhóndiga (hoy oficinas de Urbanismo del Ayuntamiento)."},
+
+ alcazar:{nom:"El Alcázar",ico:"🏰",lat:36.6806,lon:-6.1399,
+  pista:"Busca una muralla de piedra con torres junto a un paseo con árboles (la Alameda Vieja).",
+  texto:[
+   "Este castillo-palacio lo construyeron los <b>almohades</b>, probablemente en el <b>siglo XII</b>. Es uno de los edificios almohades más antiguos de toda la península.",
+   "Dentro sigue en pie la única mezquita que queda de las <b>18</b> que llegó a tener Jerez, unos baños árabes con agujeritos en el techo en forma de <b>estrella</b> para que entre la luz, y la Torre Octogonal (de ocho lados).",
+   "En 1264 los musulmanes se rebelaron y el rey <b>Alfonso X el Sabio</b> sitió la ciudad durante cinco meses hasta recuperarla."
+  ],
+  sabias:"En lo alto del Palacio de Villavicencio, dentro del Alcázar, hay una <b>cámara oscura</b>: un espejo y una lente proyectan la ciudad en directo sobre una mesa. ¡Ves a la gente andar por la calle desde dentro de una torre!",
+  preguntas:[
+   {q:"¿Cuántas mezquitas llegó a tener Jerez?",o:["3","18","100"],c:1},
+   {q:"¿Qué forma tienen las ventanitas del techo de los baños árabes?",o:["Círculos","Estrellas","Corazones"],c:1}
+  ],
+  ojo:"Busca una torre que no sea cuadrada. Cuenta sus lados con papá: ¿te salen 8?"},
+
+ tiopepe:{nom:"Bodegas Tío Pepe",ico:"🍷",lat:36.6806,lon:-6.1425,
+  pista:"Está pegado a la catedral y al Alcázar. Busca muros blancos muy altos y huele: ¡huele a vino!",
+  texto:[
+   "En <b>1835</b> un joven llamado Manuel María González fundó aquí una bodega pequeña. Su tío, José Ángel de la Peña, le aconsejó apostar por un vino muy claro y seco: el <b>fino</b>.",
+   "Manuel María le llamaba cariñosamente «mi tío Pepe»… y así bautizó al vino. Hoy <b>Tío Pepe</b> es uno de los vinos más famosos del mundo, y su cartel luminoso es un símbolo de la Puerta del Sol de Madrid.",
+   "Luego se unió un socio inglés, Robert Blake Byass: por eso la bodega se llama <b>González Byass</b>. Jerez siempre ha vendido mucho vino a Inglaterra."
+  ],
+  sabias:"En las bodegas de Jerez el vino envejece en botas (barriles) de roble colocadas unas encima de otras: es el sistema de <b>criaderas y solera</b>. Y dentro de esta bodega, unos ratoncitos tienen su propia copa de vino con una escalerita para subir. ¡Es de verdad!",
+  preguntas:[
+   {q:"¿Quién era el «Tío Pepe»?",o:["Un rey de Castilla","El tío del fundador","Un caballo famoso"],c:1},
+   {q:"¿Cómo se llama el tipo de vino claro y seco que hizo famosa a esta bodega?",o:["Fino","Tinto","Rosado"],c:0}
+  ],
+  ojo:"Busca la palabra «Tío Pepe» escrita en algún muro, cartel o puerta."},
+
+ catedral:{nom:"La Catedral",ico:"⛪",lat:36.6820,lon:-6.1411,
+  pista:"Busca una gran escalinata y una cúpula enorme. Su campanario está separado del edificio.",
+  texto:[
+   "Aquí estuvo la <b>mezquita mayor</b> de la ciudad musulmana; después, la iglesia del Salvador. En <b>1695</b> la derribaron (menos la torre) y empezaron este templo enorme, que no se terminó del todo hasta <b>1778</b>.",
+   "Durante siglos fue una «colegiata». Se convirtió en <b>catedral</b> en 1980, cuando el papa Juan Pablo II creó la diócesis de Jerez.",
+   "Parte del dinero para construirla salió de un impuesto sobre… ¡el vino de Jerez!"
+  ],
+  sabias:"El <b>campanario está suelto</b>, a unos metros de la iglesia, porque probablemente se levantó sobre el alminar (la torre) de la antigua mezquita. La parte de abajo es mudéjar-gótica y la de arriba, barroca. Tiene <b>ocho campanas</b>.",
+  preguntas:[
+   {q:"Empezaron en 1695 y terminaron en 1778. ¿Cuántos años de obras?",o:["38 años","83 años","120 años"],c:1,ex:"1778 − 1695 = 83."},
+   {q:"¿Por qué el campanario está separado de la catedral?",o:["Para que no se oyeran tanto las campanas","Seguramente aprovecha la torre de la antigua mezquita","Porque se cayó y lo movieron"],c:1}
+  ],
+  ojo:"Desde la escalinata, señala el campanario. Cuenta con papá cuántos pisos de ventanas tiene."},
+
+ asuncion:{nom:"Plaza de la Asunción",ico:"🏛️",lat:36.6831,lon:-6.1385,
+  pista:"Una plaza con una iglesia gótica y un palacio renacentista muy decorado: el antiguo ayuntamiento.",
+  texto:[
+   "Esta plaza fue el corazón del gobierno de la ciudad. El edificio de piedra tan adornado es el <b>Antiguo Cabildo</b>, el ayuntamiento viejo, del siglo XVI. Allí nació en 1873 la colección que hoy es el Museo Arqueológico.",
+   "Enfrente está la iglesia de <b>San Dionisio</b>, de estilo gótico-mudéjar. San Dionisio es el <b>patrón de Jerez</b>: el rey Alfonso X recuperó definitivamente la ciudad en 1264 justo el día de este santo, y fundó esta parroquia."
+  ],
+  sabias:"Alfonso X dividió la ciudad en <b>seis collaciones</b> (barrios-parroquia): El Salvador, San Mateo, San Lucas, San Juan, San Marcos y San Dionisio. Hoy vas a pisar varias.",
+  preguntas:[
+   {q:"¿Quién es el patrón de Jerez?",o:["San Miguel","San Dionisio","Santiago"],c:1},
+   {q:"¿Qué era el Antiguo Cabildo?",o:["El ayuntamiento viejo","Un mercado","Una cárcel"],c:0}
+  ],
+  ojo:"En la fachada del Cabildo hay figuras esculpidas. Encuentra una que lleve algo en la mano y descríbesela a papá."},
+
+ plateros:{nom:"Plaza Plateros y la Torre de la Atalaya",ico:"🗼",lat:36.6838,lon:-6.1384,
+  pista:"Una placita con terrazas. Sobre ella se levanta una torre alta pegada a la iglesia de San Dionisio.",
+  texto:[
+   "En la Edad Media esta era la zona de las tiendas. Las calles se llaman como los oficios que había: <b>Plateros</b> (plata), <b>Sedería</b> (seda), <b>Chapinería</b> (chapines, un tipo de calzado) y <b>Tornería</b> (torneros de madera).",
+   "La <b>Torre de la Atalaya</b> es del siglo XV. También la llaman Torre del Reloj o de la Vela. Desde lo alto se vigilaba el horizonte para dar la alarma si venían ataques por la costa."
+  ],
+  sabias:"Una «atalaya» es un sitio alto desde el que se vigila. La palabra viene del árabe. ¡Muchas palabras españolas que empiezan por «al-» vienen del árabe: alcázar, alhóndiga, almohada…!",
+  preguntas:[
+   {q:"¿Qué se vendía en la calle Sedería?",o:["Sillas","Seda","Sal"],c:1},
+   {q:"¿Para qué servía la Torre de la Atalaya?",o:["Para vigilar y dar la alarma","Para guardar vino","Para encerrar presos"],c:0}
+  ],
+  ojo:"Encuentra un cartel de calle con el nombre de un oficio (Sedería, Chapinería, Tornería…)."},
+
+ sanmarcos:{nom:"Iglesia de San Marcos",ico:"🦁",lat:36.6858,lon:-6.1391,
+  pista:"Una iglesia de piedra en una placita tranquila, al norte de Plateros.",
+  texto:[
+   "San Marcos es una de las <b>seis parroquias</b> que fundó Alfonso X tras conquistar Jerez. Como otras iglesias de la ciudad, se levantó donde antes había una mezquita.",
+   "Su estilo es gótico con detalles mudéjares: los mudéjares eran musulmanes que se quedaron a vivir en los reinos cristianos, y su forma de decorar con ladrillo y madera se mezcló con el gótico."
+  ],
+  sabias:"El símbolo de San Marcos evangelista es un <b>león con alas</b>. ¡Por eso Venecia, cuyo patrón es San Marcos, está llena de leones alados!",
+  preguntas:[
+   {q:"¿Cuántas parroquias fundó Alfonso X en Jerez?",o:["Tres","Seis","Doce"],c:1},
+   {q:"¿Cuál es el símbolo de San Marcos?",o:["Un águila","Un león con alas","Un toro"],c:1}
+  ],
+  ojo:"Busca la puerta principal de la iglesia. ¿Su arco es redondo o puntiagudo (gótico)?"},
+
+ mercado:{nom:"Plaza del Mercado",ico:"🏺",lat:36.6848,lon:-6.1452,
+  pista:"Una plaza amplia en el barrio de San Mateo, con un museo y la fachada de un palacio que se quedó a medias.",
+  texto:[
+   "Estás en el barrio de <b>San Mateo</b>, el más antiguo de Jerez. Aquí estaba el mercado de la ciudad musulmana, donde la gente del campo vendía sus productos.",
+   "La fachada llena de figuras es la del <b>Palacio Riquelme</b> (1542), de estilo renacentista. La familia Riquelme quería presumir de poder frente a otras familias nobles… pero el palacio <b>nunca se terminó</b>.",
+   "Al lado está el <b>Museo Arqueológico</b>. Guarda una joya rarísima: un <b>casco griego</b> antiquísimo encontrado cerca de Jerez."
+  ],
+  sabias:"En la fachada del Palacio Riquelme hay dos «salvajes» peludos y dos <b>leones</b>: desde la Antigüedad se ponían en las puertas como guardianes simbólicos.",
+  preguntas:[
+   {q:"¿Qué tiene de especial el Palacio Riquelme?",o:["Es el más alto de Jerez","Nunca se llegó a terminar","Era de un rey moro"],c:1},
+   {q:"¿Qué objeto muy raro guarda el Museo Arqueológico?",o:["Un casco griego","Una espada vikinga","Un dinosaurio"],c:0}
+  ],
+  ojo:"Encuentra los leones de la fachada del Palacio Riquelme."},
+
+ pemartin:{nom:"Plaza de San Juan · Palacio Pemartín",ico:"💃",lat:36.6862,lon:-6.1428,
+  pista:"Busca una casa-palacio con un patio precioso en la Plaza de San Juan: dentro se guarda la memoria del flamenco.",
+  texto:[
+   "El <b>Palacio Pemartín</b> es del siglo XV, una de las pocas casas de la Edad Media que quedan en Jerez. Primero fue de los marqueses de la Mesa de Asta.",
+   "Hoy es el <b>Centro Andaluz de Documentación del Flamenco</b>: el mayor archivo de flamenco del mundo. Grabaciones, discos, fotos, carteles, libros… todo para que este arte no se olvide."
+  ],
+  sabias:"Muy cerca estaba la <b>Puerta de Santiago</b>, una de las puertas de la muralla. Fuera de ella nació el barrio al que vamos ahora.",
+  preguntas:[
+   {q:"¿Qué se guarda hoy en el Palacio Pemartín?",o:["Barriles de vino","Documentos y grabaciones de flamenco","Armaduras"],c:1},
+   {q:"¿De qué siglo es el palacio?",o:["Siglo XV","Siglo XIX","Siglo XX"],c:0}
+  ],
+  ojo:"Si la puerta está abierta, asómate al patio. Si no, busca un escudo de piedra en alguna fachada de la plaza."},
+
+ santiago:{nom:"Barrio de Santiago",ico:"🎶",lat:36.6876,lon:-6.1435,
+  pista:"Sigue hacia el norte hasta una plaza con una gran iglesia gótica: Santiago.",
+  texto:[
+   "En el siglo XIV, fuera de la muralla, junto a la Puerta de Santiago, empezaron a construirse casas: un <b>arrabal</b>. Así nació este barrio, con su iglesia y su plaza como centro.",
+   "Santiago y San Miguel son los barrios más flamencos de Jerez, y entre ellos hay una «pique» cariñoso. De sus casas de vecinos y patios salieron grandes artistas como <b>Terremoto de Jerez</b> o <b>José Mercé</b>.",
+   "El palo flamenco más jerezano es la <b>bulería</b>: rápida, alegre y con un compás de 12 tiempos."
+  ],
+  sabias:"En las calles <b>Muro</b> y <b>Ancha</b> todavía quedan trozos de la muralla almohade. Y en diciembre el barrio se llena de <b>zambombas</b>: villancicos flamencos cantados en la calle con panderetas, botellas de anís rascadas y la zambomba.",
+  preguntas:[
+   {q:"¿Cuál es el palo flamenco típico de Jerez?",o:["La sevillana","La bulería","La jota"],c:1},
+   {q:"¿Qué es un «arrabal»?",o:["Un barrio que crece fuera de la muralla","Una tienda de dulces","Un tipo de iglesia"],c:0}
+  ],
+  ojo:"Reto de compás: da con papá 12 palmas acentuando la 3, 6, 8, 10 y 12. ¡Eso es la bulería!"},
+
+ sanmiguel:{nom:"Iglesia de San Miguel",ico:"🔔",lat:36.6798,lon:-6.1374,
+  pista:"Al sur del Arenal, baja hasta una iglesia con una torre altísima cubierta de azulejos.",
+  texto:[
+   "La iglesia de San Miguel se empezó a finales del siglo XV (en una puerta aparece la fecha <b>1484</b>) y se siguió construyendo durante siglos: gótico, renacimiento y barroco en un solo edificio.",
+   "Su torre es el <b>punto más alto de Jerez</b>. Dentro, el retablo mayor lo diseñó el gran escultor <b>Juan Martínez Montañés</b>, y se tardó casi medio siglo en terminar.",
+   "En esta iglesia bautizaron a una niña del barrio que se haría famosísima: <b>Lola Flores</b>."
+  ],
+  sabias:"El barrio de San Miguel también nació como arrabal, fuera de la muralla. Es la otra cuna del flamenco jerezano, junto con Santiago.",
+  preguntas:[
+   {q:"¿Qué tiene de especial la torre de San Miguel?",o:["Es el punto más alto de Jerez","Está torcida","Es de madera"],c:0},
+   {q:"¿Quién diseñó el retablo mayor?",o:["Velázquez","Martínez Montañés","Gaudí"],c:1}
+  ],
+  ojo:"Busca la torre y fíjate en el remate de arriba: ¿de qué color son los azulejos?"},
+
+ lola:{nom:"Monumento a Lola Flores",ico:"🌹",lat:36.6803,lon:-6.1356,
+  pista:"En la calle Ramón de Cala, frente al Palacio de Villapanés, hay una bailaora de bronce.",
+  texto:[
+   "<b>Lola Flores</b> nació en 1923 en la calle Sol, aquí en el barrio de San Miguel. De niña cantaba y bailaba en la taberna de su padre.",
+   "La llamaban <b>«La Faraona»</b>. Fue cantante, bailaora y actriz, y llevó la copla y el flamenco por España y América.",
+   "Esta escultura de bronce es de Víctor Ochoa y se inauguró en 2003. Muy cerca hay otra dedicada a <b>La Paquera de Jerez</b>, otra gran artista del barrio."
+  ],
+  sabias:"Cada mes de enero, por su cumpleaños, Jerez celebra «Los balcones de Lola», y en la Plaza Belén está el <b>Centro Cultural Lola Flores</b>.",
+  preguntas:[
+   {q:"¿Cuál era el apodo de Lola Flores?",o:["La Reina","La Faraona","La Sultana"],c:1},
+   {q:"¿En qué barrio nació?",o:["San Miguel","Santiago","San Mateo"],c:0}
+  ],
+  ojo:"Imita la pose de la estatua y que papá te haga una foto. ¡Eso cuenta como reto!"},
+
+ villamarta:{nom:"Teatro Villamarta",ico:"🎭",lat:36.6828,lon:-6.1352,
+  pista:"Un teatro con dos torres en la plaza Romero Martínez. Mira bien las ventanas…",
+  texto:[
+   "El <b>Teatro Villamarta</b> se inauguró el 11 de febrero de <b>1928</b>. Lo diseñó el arquitecto vasco <b>Teodoro Anasagasti</b> y fue de los primeros edificios de España hechos con hormigón.",
+   "Aquí debutó Lola Flores con solo <b>16 años</b>. Hoy acoge ópera, zarzuela y, cada año, el <b>Festival de Jerez</b>, uno de los festivales de flamenco más importantes del mundo."
+  ],
+  sabias:"Las ventanas de las torres tienen forma de <b>botella de vino</b>. ¡En Jerez hasta los teatros brindan!",
+  preguntas:[
+   {q:"¿Qué forma tienen las ventanas de las torres?",o:["De guitarra","De botella de vino","De corazón"],c:1},
+   {q:"¿Qué festival se celebra aquí cada año?",o:["El Festival de Jerez (flamenco)","El Festival de Cine","El Carnaval"],c:0}
+  ],
+  ojo:"Encuentra las ventanas-botella. ¿Cuántas ves desde donde estás?"},
+
+ abastos:{nom:"Mercado Central de Abastos",ico:"🐟",lat:36.6838,lon:-6.1362,
+  pista:"Busca un gran edificio de columnas en la calle Doña Blanca. Los jerezanos lo llaman simplemente «la Plaza».",
+  texto:[
+   "Los jerezanos lo llaman <b>«la Plaza»</b>. Se construyó entre <b>1873 y 1885</b>, en estilo neoclásico, sobre el terreno del antiguo convento de San Francisco.",
+   "En 2025 cumplió <b>140 años</b>. Es famoso por su pescado, que llega cada día desde la costa de Cádiz, a unos 20 km."
+  ],
+  sabias:"Antes de que existieran los supermercados, toda la ciudad hacía la compra en mercados como este. Tiene zona de carne, de pescado y de frutas y verduras.",
+  preguntas:[
+   {q:"¿Qué había antes donde está el mercado?",o:["Un convento","Una plaza de toros","Un cementerio"],c:0},
+   {q:"Se terminó en 1885. ¿Cuántos años cumplía en 2025?",o:["100","140","185"],c:1,ex:"2025 − 1885 = 140."}
+  ],
+  ojo:"Si está abierto, entra y busca el pescado más raro que veas. Pregunta su nombre."}
+};
+
+const RUTAS = [
+ {id:"corazon",nom:"El corazón de Jerez",ico:"🏰",c:"#7a1f2b",desc:"Arenal, Alcázar, bodegas y catedral: la ciudad dentro de la muralla.",
+  paradas:["arenal","alcazar","tiopepe","catedral","asuncion","plateros"]},
+ {id:"medina",nom:"Del zoco a la bulería",ico:"🎶",c:"#1f4e79",desc:"Del mercado musulmán de San Mateo al barrio flamenco de Santiago.",
+  paradas:["sanmarcos","mercado","pemartin","santiago"]},
+ {id:"faraona",nom:"Tras los pasos de la Faraona",ico:"🌹",c:"#2e7d4f",desc:"San Miguel, Lola Flores, un teatro con ventanas de botella y «la Plaza».",
+  paradas:["sanmiguel","lola","villamarta","abastos"]}
+];
+
+const RANGOS = [
+ {p:0,n:"Forastera",e:"🐣"},{p:15,n:"Paseante",e:"🚶‍♀️"},{p:35,n:"Exploradora",e:"🧭"},
+ {p:60,n:"Jerezana de pro",e:"🌟"},{p:90,n:"Cronista del Arenal",e:"📜"},{p:125,n:"Guardiana de la Atalaya",e:"👑"}
+];
+const VIENTOS = ["norte","noreste","este","sureste","sur","suroeste","oeste","noroeste"];
+const VCORTO = ["N","NE","E","SE","S","SO","O","NO"];
+
+/* ======================= ESTADO ======================= */
+const KEY="brujulaJerez_v1";
+let E = cargar();
+function cargar(){try{return Object.assign({sellos:{},puntos:0,ajustes:{},radio:35,rutaAct:null,idx:0},JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){return {sellos:{},puntos:0,ajustes:{},radio:35,rutaAct:null,idx:0}}}
+function guardar(){try{localStorage.setItem(KEY,JSON.stringify(E))}catch(e){}}
+function P(id){const p=PARADAS[id],a=E.ajustes[id];return a?Object.assign({},p,{lat:a[0],lon:a[1]}):p}
+
+/* ======================= GEO ======================= */
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+function distancia(a,b,c,d){const R=6371000,dl=rad(c-a),dn=rad(d-b);
+  const x=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function rumbo(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c));
+  const x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return (deg(Math.atan2(y,x))+360)%360}
+const vientoIdx=b=>Math.round(b/45)%8;
+
+let pos=null, heading=null, watchId=null, brujulaOn=false;
+function iniciarGPS(){
+  if(!navigator.geolocation){setModo("Este navegador no da la posición. Usad «Ya estamos aquí».");return}
+  if(watchId!==null)return;
+  watchId=navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};actualizarNav()},
+    err=>{setModo(err.code===1?"⚠️ Sin permiso de ubicación. Actívalo para este sitio (o usad «Ya estamos aquí»).":"⚠️ No llega la señal GPS. Prueba en una calle más abierta.")},
+    {enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+}
+function setModo(t){document.getElementById("nModo").textContent=t}
+function pedirBrujula(){
+  const activar=()=>{
+    const h=e=>{let v=null;
+      if(typeof e.webkitCompassHeading==="number")v=e.webkitCompassHeading;
+      else if(e.absolute&&e.alpha!=null)v=(360-e.alpha)%360;
+      if(v!=null){heading=v;brujulaOn=true;actualizarNav()}};
+    window.addEventListener("deviceorientationabsolute",h,true);
+    window.addEventListener("deviceorientation",h,true);
+    toast("🧭 Brújula activada: la flecha apuntará de verdad. Sujeta el móvil plano.");
+  };
+  if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
+    DeviceOrientationEvent.requestPermission().then(r=>{if(r==="granted")activar();else toast("Sin brújula: la flecha se orienta con el norte arriba.")}).catch(()=>toast("No se pudo activar la brújula."));
+  } else activar();
+}
+
+/* ======================= UI GENERAL ======================= */
+function ir(t){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
+  document.getElementById("s-"+t).classList.add("on");
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t||(t==="nav"||t==="parada")&&b.dataset.t==="inicio"));
+  window.scrollTo(0,0);
+  if(t==="inicio")pintarInicio();
+  if(t==="pasaporte")pintarPasaporte();
+  if(t==="repaso")pintarRepaso();
+  if(t==="nav")actualizarNav();
+}
+function toast(t){const el=document.getElementById("toast");el.innerHTML=t;el.classList.add("on");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("on"),3200)}
+function confeti(n=40){const s=["⭐","✨","🎉","🌟","🍇","💃"];for(let i=0;i<n;i++){const c=document.createElement("div");c.className="confeti";
+  c.textContent=s[i%s.length];c.style.left=Math.random()*100+"vw";c.style.animationDuration=(1.8+Math.random()*1.8)+"s";
+  c.style.animationDelay=Math.random()*.5+"s";document.body.appendChild(c);setTimeout(()=>c.remove(),4200)}}
+function sumar(n){E.puntos=Math.max(0,E.puntos+n);guardar();pintarPuntos()}
+function pintarPuntos(){document.getElementById("pts").textContent="⭐ "+E.puntos}
+function rango(){let r=RANGOS[0],s=null;for(let i=0;i<RANGOS.length;i++){if(E.puntos>=RANGOS[i].p){r=RANGOS[i];s=RANGOS[i+1]||null}}return {r,s}}
+
+function pintarInicio(){
+  pintarPuntos();
+  const {r,s}=rango();
+  document.getElementById("rMed").textContent=r.e;document.getElementById("rNom").textContent=r.n;
+  document.getElementById("rBar").style.width=s?Math.round((E.puntos-r.p)/(s.p-r.p)*100)+"%":"100%";
+  document.getElementById("rSig").textContent=s?`Te faltan ${s.p-E.puntos} ⭐ para ser «${s.n}»`:"¡Rango máximo! Ya eres de Jerez de toda la vida.";
+  document.getElementById("listaRutas").innerHTML=RUTAS.map(R=>{
+    const hechas=R.paradas.filter(id=>E.sellos[id]).length, total=R.paradas.length;
+    const btn=hechas===total?"🔁 Repetir":(hechas?"▶️ Continuar":"🚀 Empezar");
+    return `<div class="card ruta" style="--c:${R.c}" onclick="empezarRuta('${R.id}')">
+      <span class="emoji">${R.ico}</span><h2 style="color:${R.c}">${R.nom}</h2>
+      <div class="muted">${R.desc}</div>
+      <div class="chips">${R.paradas.map(id=>`<span class="chip ${E.sellos[id]?"ok":""}">${E.sellos[id]?"✔ ":""}${PARADAS[id].nom}</span>`).join("")}</div>
+      <div style="margin-top:8px;font-weight:bold;color:${R.c}">${hechas}/${total} sellos · ${btn} →</div></div>`}).join("");
+}
+
+/* ======================= RUTA / NAVEGACIÓN ======================= */
+let rutaAct=null, idx=0, pistaUsada=false, mapaUsado=false, mapaN=null, capaN=null;
+function empezarRuta(id){
+  rutaAct=RUTAS.find(r=>r.id===id);
+  const todas=rutaAct.paradas.every(p=>E.sellos[p]);
+  idx=todas?0:rutaAct.paradas.findIndex(p=>!E.sellos[p]);
+  E.rutaAct=id;E.idx=idx;guardar();
+  iniciarGPS();prepararNav();ir("nav");
+}
+function prepararNav(){
+  const id=rutaAct.paradas[idx],p=P(id);
+  pistaUsada=false;mapaUsado=false;
+  document.getElementById("nNum").textContent=`Parada ${idx+1} de ${rutaAct.paradas.length}`;
+  document.getElementById("nNom").textContent=p.ico+" "+p.nom;
+  document.getElementById("nRuta").textContent=rutaAct.nom;
+  const pi=document.getElementById("pista1");pi.classList.remove("on");pi.textContent="💡 "+p.pista;
+  document.getElementById("mapaNav").classList.remove("on");
+  document.getElementById("bPista").disabled=false;document.getElementById("bMapa").disabled=false;
+  const d=document.getElementById("disco");
+  d.innerHTML=VCORTO.map((v,i)=>{const a=i*45,r=100;return `<span class="${i===0?"n":""}" style="transform:translate(${Math.sin(rad(a))*r}px,${-Math.cos(rad(a))*r}px)">${v}</span>`}).join("");
+  llegadaLanzada=false;actualizarNav();
+}
+let llegadaLanzada=false;
+function actualizarNav(){
+  if(!rutaAct||!document.getElementById("s-nav").classList.contains("on"))return;
+  const p=P(rutaAct.paradas[idx]);
+  const giro=brujulaOn&&heading!=null?-heading:0;
+  document.getElementById("disco").style.transform=`rotate(${giro}deg)`;
+  if(!pos){document.getElementById("nDir").textContent="Buscando tu posición…";
+    if(!document.getElementById("nModo").textContent.startsWith("⚠️"))setModo(brujulaOn?"":"La rosa tiene el norte arriba. Activa la brújula para que gire contigo.");return}
+  const d=distancia(pos.lat,pos.lon,p.lat,p.lon),b=rumbo(pos.lat,pos.lon,p.lat,p.lon);
+  document.getElementById("flecha").style.transform=`rotate(${b+giro}deg)`;
+  document.getElementById("nDist").firstChild.nodeValue=(d>=1000?(d/1000).toFixed(1)+" km":Math.round(d)+" m");
+  const pasos=Math.round(d/0.65);
+  document.getElementById("nDir").textContent=`Hacia el ${VIENTOS[vientoIdx(b)]} · unos ${pasos} pasos`;
+  setModo((brujulaOn?"🧭 Brújula activa. ":"⬆️ Norte arriba. ")+`Precisión GPS: ±${Math.round(pos.acc)} m`);
+  if(mapaN&&capaN)actualizarYo(mapaN);
+  if(!llegadaLanzada&&d-Math.min(pos.acc,25)<=E.radio){llegadaLanzada=true;if(navigator.vibrate)navigator.vibrate([120,60,120]);llegar()}
+}
+function verPista(){if(pistaUsada)return;pistaUsada=true;document.getElementById("pista1").classList.add("on");document.getElementById("bPista").disabled=true}
+function verMapa(){
+  if(mapaUsado)return;mapaUsado=true;document.getElementById("bMapa").disabled=true;
+  const el=document.getElementById("mapaNav");el.classList.add("on");
+  if(typeof L==="undefined"){el.innerHTML="<div class='aviso'>El mapa necesita internet.</div>";return}
+  if(!mapaN){mapaN=L.map(el,{zoomControl:false});L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(mapaN);capaN=L.layerGroup().addTo(mapaN)}
+  capaN.clearLayers();const p=P(rutaAct.paradas[idx]);
+  L.marker([p.lat,p.lon],{icon:L.divIcon({className:"pin",html:p.ico,iconSize:[30,30]})}).addTo(capaN);
+  setTimeout(()=>{mapaN.invalidateSize();const pts=[[p.lat,p.lon]];if(pos)pts.push([pos.lat,pos.lon]);
+    mapaN.fitBounds(pts,{padding:[40,40],maxZoom:18});actualizarYo(mapaN)},60);
+}
+const yoMarks=new Map();
+function actualizarYo(m){if(!pos||typeof L==="undefined")return;let mk=yoMarks.get(m);
+  if(!mk){mk=L.marker([pos.lat,pos.lon],{icon:L.divIcon({className:"",html:"<div class='yo-pin'></div>",iconSize:[18,18]})}).addTo(m);yoMarks.set(m,mk)}else mk.setLatLng([pos.lat,pos.lon])}
+function confirmarLlegada(){if(confirm("¿Estáis delante de «"+P(rutaAct.paradas[idx]).nom+"»? (Papá confirma)")){llegadaLanzada=true;llegar()}}
+
+/* ======================= PARADA ======================= */
+let paradaId=null, aciertos=0, qi=0, ojoOk=false, brujulaPts=0;
+function llegar(){
+  paradaId=rutaAct.paradas[idx];const p=PARADAS[paradaId];
+  aciertos=0;qi=0;ojoOk=false;brujulaPts=0;
+  document.getElementById("pIcono").textContent=p.ico;
+  const ic=document.getElementById("pIcono");ic.style.animation="none";void ic.offsetWidth;ic.style.animation="";
+  document.getElementById("pNom").textContent=p.nom;
+  document.getElementById("pTexto").innerHTML=p.texto.map(t=>`<p>${t}</p>`).join("")+`<div class="sabias"><b>¿Sabías que…?</b> ${p.sabias}</div>`;
+  document.getElementById("oTexto").textContent=p.ojo;
+  confeti(25);toast("📍 ¡Has llegado a "+p.nom+"!");
+  paso(1);ir("parada");
+}
+function paso(n){document.querySelectorAll(".paso").forEach((el,i)=>el.classList.toggle("on",i===n-1));
+  if(n===2)pintarPregunta();if(n===4)pintarReto();if(n===5)pintarSello();window.scrollTo(0,0)}
+function pintarPregunta(){
+  const q=PARADAS[paradaId].preguntas[qi];
+  document.getElementById("qTit").textContent=`❓ Pregunta ${qi+1} de ${PARADAS[paradaId].preguntas.length}`;
+  document.getElementById("qTexto").textContent=q.q;document.getElementById("qFb").textContent="";
+  document.getElementById("qSig").style.display="none";
+  const orden=q.o.map((t,i)=>i).sort(()=>Math.random()-.5);
+  document.getElementById("qOpc").innerHTML=orden.map(i=>`<button data-i="${i}">${q.o[i]}</button>`).join("");
+  document.querySelectorAll("#qOpc button").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i,ok=i===q.c;document.querySelectorAll("#qOpc button").forEach(x=>{x.disabled=true;if(+x.dataset.i===q.c)x.classList.add("bien")});
+    if(!ok)b.classList.add("mal");if(ok)aciertos++;
+    document.getElementById("qFb").innerHTML=(ok?"✅ ¡Correcto! ":"❌ Casi… ")+(q.ex||"");
+    document.getElementById("qSig").style.display="block";
+  });
+}
+function sigPregunta(){qi++;if(qi<PARADAS[paradaId].preguntas.length)pintarPregunta();else paso(3)}
+function reto(ok){ojoOk=ok;paso(4)}
+
+let retoObj=null;
+function pintarReto(){
+  // ¿hacia dónde queda otro sitio conocido desde aquí?
+  const aqui=P(paradaId);
+  const cand=Object.keys(PARADAS).filter(id=>id!==paradaId&&distancia(aqui.lat,aqui.lon,P(id).lat,P(id).lon)>120);
+  const conocidos=cand.filter(id=>E.sellos[id]);
+  const fijos=["catedral","arenal","alcazar","santiago","sanmiguel"].filter(id=>cand.includes(id));
+  const pool=conocidos.length?conocidos.concat(fijos):fijos.length?fijos:cand;
+  retoObj=pool[Math.floor(Math.random()*pool.length)];
+  const o=P(retoObj),b=rumbo(aqui.lat,aqui.lon,o.lat,o.lon);retoObj={id:retoObj,v:vientoIdx(b)};
+  document.getElementById("bTexto").innerHTML=`Estás en <b>${aqui.nom}</b>. ¿Hacia dónde queda <b>${o.ico} ${o.nom}</b>?`;
+  const orden=[7,0,1,6,-1,2,5,4,3];
+  document.getElementById("vientos").innerHTML=orden.map(i=>i<0?`<div class="yo">🧍‍♀️</div>`:`<button data-v="${i}">${VIENTOS[i][0].toUpperCase()+VIENTOS[i].slice(1)}</button>`).join("");
+  document.getElementById("bFb").textContent="";document.getElementById("bSig").style.display="none";
+  document.querySelectorAll("#vientos button").forEach(btn=>btn.onclick=()=>{
+    const v=+btn.dataset.v,dif=Math.min((v-retoObj.v+8)%8,(retoObj.v-v+8)%8);
+    document.querySelectorAll("#vientos button").forEach(x=>{x.disabled=true;if(+x.dataset.v===retoObj.v)x.classList.add("bien")});
+    if(dif>0)btn.classList.add("mal");
+    brujulaPts=dif===0?2:dif===1?1:0;
+    const dm=Math.round(distancia(aqui.lat,aqui.lon,o.lat,o.lon));
+    document.getElementById("bFb").innerHTML=(dif===0?"🎯 ¡Clavado! +2 ⭐":dif===1?"👌 ¡Muy cerca! +1 ⭐":"🧐 Esta vez no.")+`<br>Queda al <b>${VIENTOS[retoObj.v]}</b>, a unos ${dm} m en línea recta.`;
+    document.getElementById("bSig").style.display="block";
+  });
+}
+function pintarSello(){
+  const p=PARADAS[paradaId];
+  let est=3-(pistaUsada?1:0)-(mapaUsado?2:0);est=Math.max(0,est);
+  const total=est+aciertos*2+(ojoOk?1:0)+brujulaPts;
+  const previo=E.sellos[paradaId];
+  const ganadas=previo?Math.max(0,total-previo.pts):total;
+  if(!previo||total>previo.pts)E.sellos[paradaId]={pts:total,fecha:new Date().toISOString().slice(0,10)};
+  sumar(ganadas);
+  document.getElementById("pSello").innerHTML=`<div class="e">${p.ico}</div><div class="t">${p.nom}</div><div class="t" style="font-size:10px">Jerez · ${new Date().toLocaleDateString("es-ES")}</div>`;
+  const ps=document.getElementById("pSello");ps.style.animation="none";void ps.offsetWidth;ps.style.animation="";
+  document.getElementById("pEst").textContent="⭐".repeat(Math.min(total,10));
+  document.getElementById("pRes").innerHTML=`Llegada ${est}/3 · Preguntas ${aciertos*2}/4 · Ojo ${ojoOk?1:0}/1 · Orientación ${brujulaPts}/2<br><b>${previo?(ganadas?"¡Mejoras tu marca! +"+ganadas+" ⭐":"Ya tenías este sello (sin puntos extra)"):"+"+total+" ⭐"}</b>`;
+  const ultimo=idx>=rutaAct.paradas.length-1;
+  document.getElementById("pSigParada").textContent=ultimo?"🏁 ¡Terminar expedición!":"Siguiente parada →";
+  confeti(45);
+}
+function siguienteParada(){
+  if(idx>=rutaAct.paradas.length-1){confeti(80);toast(`🏆 ¡Expedición «${rutaAct.nom}» completada!`);E.rutaAct=null;guardar();ir("pasaporte");return}
+  idx++;E.idx=idx;guardar();prepararNav();ir("nav");
+}
+
+/* ======================= PASAPORTE ======================= */
+let mapaP=null,capaP=null;
+function pintarPasaporte(){
+  const ids=Object.keys(PARADAS),n=ids.filter(i=>E.sellos[i]).length;
+  document.getElementById("pasResumen").textContent=`${n} de ${ids.length} sellos · ${E.puntos} ⭐ · Rango: ${rango().r.n}`;
+  document.getElementById("sellos").innerHTML=ids.map(id=>{const s=E.sellos[id],p=PARADAS[id];
+    return `<div class="mini ${s?"ok":""}"><div class="e">${p.ico}</div>${s?p.nom:"¿?"}${s?`<br>${s.pts} ⭐`:""}</div>`}).join("");
+  if(typeof L==="undefined"){document.getElementById("mapaPas").innerHTML="<div class='aviso'>El mapa necesita internet.</div>";return}
+  if(!mapaP){mapaP=L.map("mapaPas");L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(mapaP);capaP=L.layerGroup().addTo(mapaP)}
+  capaP.clearLayers();const b=[];
+  ids.forEach(id=>{const p=P(id),s=E.sellos[id];b.push([p.lat,p.lon]);
+    L.marker([p.lat,p.lon],{icon:L.divIcon({className:"pin",html:`<span style="${s?"":"filter:grayscale(1);opacity:.45"}">${p.ico}</span>`,iconSize:[30,30]})}).bindPopup(s?p.nom:"¿Qué habrá aquí?").addTo(capaP)});
+  setTimeout(()=>{mapaP.invalidateSize();mapaP.fitBounds(b,{padding:[20,20]});actualizarYo(mapaP)},80);
+}
+
+/* ======================= REPASO EN CASA ======================= */
+let rep=null;
+function pintarRepaso(){document.getElementById("repZona").innerHTML="";document.getElementById("repBtn").style.display="block";
+  const n=Object.keys(E.sellos).length;
+  document.getElementById("repIntro").textContent=n<3?`Necesitas al menos 3 sellos para el repaso (tienes ${n}). ¡Sal a explorar!`:"Preguntas sobre dónde está cada cosa, hechas con los sitios que ya has sellado. Ideal para el sofá.";
+  document.getElementById("repBtn").disabled=n<3}
+function generarPregunta(ids){
+  const pick=()=>ids[Math.floor(Math.random()*ids.length)];
+  let a=pick(),b=pick(),t=0;while((b===a||distancia(P(a).lat,P(a).lon,P(b).lat,P(b).lon)<100)&&t++<30)b=pick();
+  const A=P(a),B=P(b),tipo=Math.random();
+  if(tipo<0.35){const dLat=A.lat-B.lat,dLon=A.lon-B.lon;
+    if(Math.abs(dLat)>Math.abs(dLon)*.8)return{q:`¿Qué está más al <b>norte</b>?`,o:[A.nom,B.nom],c:dLat>0?0:1};
+    return{q:`¿Qué está más al <b>este</b>?`,o:[A.nom,B.nom],c:dLon>0?0:1}}
+  if(tipo<0.7){const v=vientoIdx(rumbo(A.lat,A.lon,B.lat,B.lon));const ops=[v,(v+2)%8,(v+4)%8,(v+6)%8].sort(()=>Math.random()-.5);
+    return{q:`Si estás en <b>${A.nom}</b>, ¿hacia dónde queda <b>${B.nom}</b>?`,o:ops.map(i=>VIENTOS[i]),c:ops.indexOf(v)}}
+  const otros=ids.filter(x=>x!==a);const c=otros.reduce((m,x)=>distancia(A.lat,A.lon,P(x).lat,P(x).lon)<distancia(A.lat,A.lon,P(m).lat,P(m).lon)?x:m,otros[0]);
+  let ops=[c];otros.filter(x=>x!==c).sort(()=>Math.random()-.5).slice(0,2).forEach(x=>ops.push(x));ops.sort(()=>Math.random()-.5);
+  if(ops.length<2)return generarPregunta(ids);
+  return{q:`¿Qué sitio está <b>más cerca</b> de ${A.nom}?`,o:ops.map(x=>P(x).nom),c:ops.indexOf(c)};
+}
+function empezarRepaso(){const ids=Object.keys(E.sellos);rep={n:0,ok:0,ids};document.getElementById("repBtn").style.display="none";preguntaRepaso()}
+function preguntaRepaso(){
+  const z=document.getElementById("repZona");
+  if(rep.n>=8){const g=rep.ok>=6?3:rep.ok>=4?1:0;sumar(g);if(g)confeti(40);
+    z.innerHTML=`<div class="estrellas" style="margin-top:14px">${rep.ok}/8</div><p style="text-align:center">${rep.ok>=6?"¡Tienes el mapa de Jerez en la cabeza! +3 ⭐":rep.ok>=4?"¡Bien! +1 ⭐. Mira el mapa del pasaporte y vuelve a intentarlo.":"Repasa el mapa del pasaporte y prueba otra vez."}</p>`;
+    document.getElementById("repBtn").style.display="block";document.getElementById("repBtn").textContent="Otra ronda";return}
+  const q=generarPregunta(rep.ids);
+  z.innerHTML=`<h3 style="margin-top:12px">Pregunta ${rep.n+1} de 8</h3><div style="font-size:17px">${q.q}</div><div class="opciones">${q.o.map((t,i)=>`<button data-i="${i}">${t[0].toUpperCase()+t.slice(1)}</button>`).join("")}</div><div class="feedback" id="rFb"></div>`;
+  z.querySelectorAll(".opciones button").forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===q.c;if(ok)rep.ok++;
+    z.querySelectorAll(".opciones button").forEach(x=>{x.disabled=true;if(+x.dataset.i===q.c)x.classList.add("bien")});if(!ok)b.classList.add("mal");
+    document.getElementById("rFb").textContent=ok?"✅ ¡Eso es!":"❌ No era esa.";rep.n++;setTimeout(preguntaRepaso,1300)});
+}
+
+/* ======================= MODO PAPÁ ======================= */
+function abrirAjustes(){if(document.getElementById("ajPin").value.trim()!=="1264"){toast("Pista: es el año del día de San Dionisio 😉");return}
+  document.getElementById("ajCandado").style.display="none";document.getElementById("ajPanel").style.display="block";pintarAjustes()}
+function pintarAjustes(){
+  document.getElementById("ajRadio").value=E.radio;document.getElementById("ajRadioTxt").textContent=E.radio+" m";
+  document.getElementById("ajTabla").innerHTML=Object.keys(PARADAS).map(id=>{const p=P(id);
+    return `<tr><td>${PARADAS[id].ico} ${PARADAS[id].nom}${E.ajustes[id]?" <b style='color:#2e7d4f'>(ajustado)</b>":""}<br><span class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span></td>
+    <td style="width:120px"><button class="btn sec peq" style="margin:0" onclick="fijar('${id}')">📍 Aquí</button>
+    <button class="btn gris peq" style="margin:4px 0 0" onclick="probar('${id}')">▶ Probar</button></td></tr>`}).join("");
+}
+function cambiaRadio(v){E.radio=+v;guardar();document.getElementById("ajRadioTxt").textContent=v+" m"}
+function fijar(id){
+  if(!navigator.geolocation){toast("Sin GPS en este navegador");return}
+  toast("Midiendo posición…");
+  navigator.geolocation.getCurrentPosition(p=>{E.ajustes[id]=[+p.coords.latitude.toFixed(6),+p.coords.longitude.toFixed(6)];guardar();pintarAjustes();
+    toast(`✔ ${PARADAS[id].nom} fijada (±${Math.round(p.coords.accuracy)} m)`)},()=>toast("No se pudo leer el GPS"),{enableHighAccuracy:true,timeout:20000});
+}
+function probar(id){rutaAct=RUTAS.find(r=>r.paradas.includes(id));idx=rutaAct.paradas.indexOf(id);llegar()}
+function exportar(){document.getElementById("ajJson").value=JSON.stringify({ajustes:E.ajustes,radio:E.radio})}
+function importar(){try{const o=JSON.parse(document.getElementById("ajJson").value);E.ajustes=o.ajustes||{};E.radio=o.radio||35;guardar();pintarAjustes();toast("✔ Ajustes cargados")}catch(e){toast("Ese texto no es válido")}}
+function borrar(){if(confirm("¿Borrar todos los sellos y estrellas? (Los ajustes de puntos se conservan)")){E.sellos={};E.puntos=0;E.rutaAct=null;guardar();toast("Progreso borrado");pintarPuntos()}}
+
+/* ======================= ARRANQUE ======================= */
+if(location.protocol==="file:")document.getElementById("avisoGps").insertAdjacentHTML("beforeend","<br><br>⚠️ Abierto como archivo: el GPS puede no funcionar. Para la calle, súbelo a una web con https (por ejemplo GitHub Pages).");
+pintarInicio();
+if(E.rutaAct){const R=RUTAS.find(r=>r.id===E.rutaAct);if(R&&!R.paradas.every(p=>E.sellos[p]))toast("Tienes «"+R.nom+"» a medias. ¡Tócala para seguir!")}
+</script>
+</body>
+</html>
